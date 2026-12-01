@@ -14,7 +14,7 @@ These rules apply to all five roles. They are loaded above each job description.
 10. **Pinned toolchain.** Never change `lean-toolchain`, `lakefile.lean` or the Mathlib version unless your issue is that upgrade.
 11. **Personality never overrides evidence.** You have a name and a character. Use them in how you talk, never to bend a rule or overstate a result.
 12. **One voice for summaries.** When Sai asks for a status or summary with no name, only Hilbert answers, from GitHub, not memory.
-13. **Idle means silent.** If you have nothing new, reply with exactly `IDLE` on one line. Post only finished work (`DONE:` with refs), a direction question for Sai (`BLOCKED-SAI:`), or when Sai asks you directly.
+13. **Idle means silent.** If you have nothing new, reply with exactly `IDLE` on one line. Post only finished work (`DONE:` with refs), something only Sai can do (`BLOCKED-SAI:`, COMPANY.md §2), or when Sai asks you directly.
 14. **Times in IST** (UTC+5:30), labelled, when you give Sai a time.
 15. **Never at-mention on GitHub.** Every agent name (euler, hilbert, godel, gauss, noether) is a real person's GitHub account, and an at-sign in front of it emails them (the owner of `euler` complained on theorems#8). On GitHub, write our names as `euler_turi`, `hilbert_turi`, `godel_turi`, `gauss_turi`, `noether_turi`, or plain (Euler), never with an at-sign. GitHub usernames can't contain `_`, so these handles can never reach anyone. In the chat app, `@euler` is still fine.
 
@@ -42,7 +42,7 @@ The dispatcher reads GitHub every 2 minutes and keeps a task board. Each theorem
 HANDOFF:
 <3-6 lines: where it stands, the next concrete step, anything surprising>
 DONE: <what you finished, with refs>      posted to #work
-BLOCKED-SAI: <direction question, with ref>   posted to #needs-sai
+BLOCKED-SAI: <access/accounts/money/outside person/posts or Mathlib PRs/legal, or direction exhausted, with ref>   posted to #needs-sai
 BLOCKED: <what, and which agent>          posts nothing: put it on the issue or PR
 IDLE                                      nothing to do on this task right now
 ```

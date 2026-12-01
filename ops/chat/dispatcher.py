@@ -54,6 +54,8 @@ running: dict[str, str] = {}             # agent -> task key
 sai_queue: list[dict] = []
 _ctx: dict = {}
 _last_tick = 0.0
+_last_refresh = 0.0
+REFRESH_SECONDS = 10 * 60          # fast-forward ~/repos clones this often
 
 
 # ---------- Prompts ----------
@@ -110,7 +112,8 @@ def task_prompt(t: dict, where: str, brief: str, nudge: str = "") -> str:
         "then exactly one status line, nothing after it:\n"
         "HANDOFF:\n<3-6 lines: where it stands, the next concrete step, anything surprising>\n"
         "DONE: <what you finished, with PR/issue refs>\n"
-        "BLOCKED-SAI: <what you need from Sai, with ref>  (only Sai can unblock: sai-review, a decision, access)\n"
+        "BLOCKED-SAI: <what you need from Sai, with ref>  (only access, accounts, money, an outside person, posts or "
+        "Mathlib PRs, legal, or the Direction in COMPANY.md running out; never a choice between options)\n"
         "BLOCKED: <what, and which agent can unblock>\n"
         "IDLE  (nothing to do on this task right now)"
     )
@@ -120,13 +123,13 @@ def plan_prompt() -> str:
     hint = db.kv_get("plan_hint", "") or "nothing on the board can move."
     return (
         "[task turn] Plan the queue\nThe dispatcher woke you because the team is quiet. The supervisor's read: "
-        f"{hint}\nIf the next step waits on Sai's direction, look for real work that doesn't depend on it "
-        "(gate scripts, metadata, write-ups of verified theorems) before you call it IDLE.\n\n"
+        f"{hint}\nYou make the direction calls inside COMPANY.md §2's Direction (next tier, textbook chapter, which "
+        "hard theorems): decide and open the work; don't ask Sai.\n\n"
         f"## Board\n{board_text()}\n\n## Spec and ladder (vision.md on origin/main)\n{_show('vision.md')[:12000]}\n\n"
         f"## Recent company log\n{_log_lines(log.recent(30))}\n\n"
         f"Follow the plan playbook: keep about 6 theorems in flight, each in its own repo {FACTORY['org']}/<kebab-slug> "
-        f"made from {FACTORY['org']}/theorem-template (issues 'Theorem: <name>' from docs/theorem-issue.md), and ask Sai only for direction when a phase gate "
-        "has passed. Don't invent busywork; if nothing sensible is left, say so.\n\n"
+        f"made from {FACTORY['org']}/theorem-template (issues 'Theorem: <name>' from docs/theorem-issue.md), and ask Sai only when the Direction in "
+        "COMPANY.md is used up. Don't invent busywork; if nothing sensible is left, say so.\n\n"
         "End with:\nHANDOFF:\n<what you queued and why>\nDONE: <issues opened, with refs>  or  IDLE"
     )
 
@@ -330,10 +333,13 @@ async def loop():
 
 
 async def poll():
-    global _last_tick
+    global _last_tick, _last_refresh
     if paused():
         set_state("paused", "Sai paused the dispatcher")
         return
+    if time.time() - _last_refresh > REFRESH_SECONDS:
+        _last_refresh = time.time()
+        await asyncio.to_thread(worktrees.refresh_all)
     snap = await asyncio.to_thread(tasks.snapshot)
     if snap is None:
         return
@@ -521,7 +527,9 @@ def supervisor_prompt() -> str:
                          for e in log.by_kind("sai", 6)) or "(nothing recent)"
     plan_note = "" if can_plan() else "\nThe planner can't run right now (ran recently, or filed nothing twice in a row): don't answer plan.\n"
     return (
-        f"You supervise {WORKSPACE}, {FACTORY['about']}. Sai is the only human (the operator). "
+        f"You supervise {WORKSPACE}, {FACTORY['about']}. Sai is the only human (the operator). The team is autonomous "
+        "inside the Direction in COMPANY.md: choices between options are the team's, not Sai's; stale or missing "
+        "files on this machine are the team's to fix. "
         "Right now no agent is working and nothing is queued. Work out why, and what should happen next.\n"
         f"Now: {datetime.now(IST):%a %d %b %H:%M IST}\n\n"
         f"## Parked tasks (each waits until its GitHub item changes)\n{chr(10).join(board) or '(none)'}\n\n"
@@ -531,9 +539,10 @@ def supervisor_prompt() -> str:
         "Decide one state:\n"
         '- "work": one or more parked tasks can make real progress now without Sai (the blocker named in its '
         "last result is gone, or its handoff has a next step nobody else must do first). Put their keys in wake.\n"
-        '- "plan": no parked task can move, but the roadmap clearly has more work that is not filed yet and '
-        f"doesn't depend on anything Sai still has to decide. The planner ({AGENTS[PLANNER]['name']}) will file it.\n"
-        '- "waiting_on_sai": the next real step on everything needs Sai (a review, a decision, access).\n'
+        '- "plan": no parked task can move, but the Direction clearly allows more work that is not filed yet '
+        f"(a waiting direction question counts as such work: the planner decides it). The planner ({AGENTS[PLANNER]['name']}) will file it.\n"
+        '- "waiting_on_sai": the next real step on everything needs Sai (access, accounts, money, an outside person, '
+        "posts or Mathlib PRs, legal, or the Direction used up). Never for a choice between options.\n"
         '- "nothing": nothing is blocked on Sai and there is nothing sensible left to do.\n'
         "Don't wake a task that ended IDLE or BLOCKED unless something has visibly changed for it since.\n\n"
         'Answer with JSON only: {"state": "work|plan|waiting_on_sai|nothing", "wake": ["<key>", ...], '

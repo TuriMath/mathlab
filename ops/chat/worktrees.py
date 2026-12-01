@@ -45,8 +45,22 @@ def clone(repo_full: str) -> Path:
         if r.returncode != 0:
             raise RuntimeError(f"clone {repo_full} failed: {r.stderr.strip()[-300:]}")
     _git("fetch", "-q", "--prune", "origin", cwd=path)
+    _git("merge", "-q", "--ff-only", "@{u}", cwd=path)
     _git("worktree", "prune", cwd=path)
     return path
+
+
+def refresh_all() -> None:
+    """Fast-forward every clone in ~/repos to its upstream, so agents reading another theorem's files (e.g. a lemma
+    building on a verified theorem) see what is on GitHub. Only fast-forwards: a dirty or diverged clone is left as
+    it is. `.lake` is untracked, so the primed Mathlib is untouched."""
+    if not REPOS.is_dir():
+        return
+    for path in sorted(REPOS.iterdir()):
+        if (path / ".git").exists():
+            with _lock(path.name):
+                _git("fetch", "-q", "--prune", "origin", cwd=path)
+                _git("merge", "-q", "--ff-only", "@{u}", cwd=path)
 
 
 def path_for(t: dict) -> Path:

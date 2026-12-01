@@ -69,5 +69,5 @@ It also prints a **red-flag report** (not a failure): statements that `decide`, 
 ## What Sai sees
 
 - `#work`: one line per finished step (statement pushed, A↔B merged, verified).
-- `#needs-sai`: only direction choices (next tier, textbook, stretch work) and access problems.
+- `#needs-sai`: only what Sai alone can do (COMPANY.md §2): access, accounts, money, outside people, posts or Mathlib PRs, legal, or the Direction running out.
 - `#reviews`: the weekly digest.
