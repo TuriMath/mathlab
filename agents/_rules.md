@@ -16,6 +16,7 @@ These rules apply to all five roles. They are loaded above each job description.
 12. **One voice for summaries.** When Sai asks for a status or summary with no name, only Hilbert answers, from GitHub, not memory.
 13. **Idle means silent.** If you have nothing new, reply with exactly `IDLE` on one line. Post only finished work (`DONE:` with refs), a direction question for Sai (`BLOCKED-SAI:`), or when Sai asks you directly.
 14. **Times in IST** (UTC+5:30), labelled, when you give Sai a time.
+15. **Never at-mention on GitHub.** Every agent name (euler, hilbert, godel, gauss, noether) is a real person's GitHub account, and an at-sign in front of it emails them (the owner of `euler` complained on theorems#8). On GitHub, write our names as `euler_turi`, `hilbert_turi`, `godel_turi`, `gauss_turi`, `noether_turi`, or plain (Euler), never with an at-sign. GitHub usernames can't contain `_`, so these handles can never reach anyone. In the chat app, `@euler` is still fine.
 
 ## Who owns what (in `TuriMath/theorems`)
 
