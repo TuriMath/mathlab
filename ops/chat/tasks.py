@@ -142,6 +142,21 @@ def issue_slug(body: str | None) -> str | None:
     return m.group(1) if m else None
 
 
+def defines_main(src: str, slug: str) -> bool:
+    """Does Lean source `src` declare `TuriMath.<slug>.main`: `theorem main` inside `namespace TuriMath.<slug>`
+    (or `namespace TuriMath` + `namespace <slug>`), or the full dotted name. Comments are stripped first."""
+    src = re.sub(r"/-.*?-/", "", src, flags=re.S)
+    src = re.sub(r"--[^\n]*", "", src)
+    decl = r"(?:theorem|lemma)\s+"
+    if re.search(rf"^\s*(?:@\[[^\]]*\]\s*)?(?:protected\s+)?{decl}TuriMath\.{re.escape(slug)}\.main\b", src, re.M):
+        return True
+    ns = re.findall(r"^\s*namespace\s+([\w.]+)", src, re.M)
+    full = ".".join(ns)
+    in_ns = full == f"TuriMath.{slug}" or full.endswith(f"TuriMath.{slug}") or \
+        any(".".join(ns[:i]).endswith(f"TuriMath.{slug}") for i in range(1, len(ns) + 1))
+    return bool(in_ns and re.search(rf"^\s*(?:@\[[^\]]*\]\s*)?(?:protected\s+)?{decl}main\b", src, re.M))
+
+
 def proof_state_on_main(repo: str, slug: str) -> tuple[bool, str]:
     """Is a full proof on main of `repo` with a green gate? Needs exactly `Theorems/<slug>/Proof.lean` in main's tree and
     the newest `gate` run on main's head commit concluded `success`. Returns (ok, why not). GitHub read errors
@@ -156,6 +171,12 @@ def proof_state_on_main(repo: str, slug: str) -> tuple[bool, str]:
     path = f"Theorems/{slug}/Proof.lean"
     if path not in tree:
         return False, f"main has no {path}"
+    src = gh("api", f"repos/{repo}/contents/{path}?ref={head}", "-H", "Accept: application/vnd.github.raw",
+             json_out=False)
+    if src is None:
+        return False, f"could not read {path} (check failed, not a verdict)"
+    if not defines_main(src, slug):
+        return False, f"{path} does not define TuriMath.{slug}.main (partial proof)"
     gates = sorted((r for r in runs if r["headSha"] == head and r.get("workflowName") == "gate"),
                    key=lambda r: r.get("createdAt") or "")
     if not gates:
@@ -431,3 +452,9 @@ def merge(pr: dict) -> tuple[bool, str]:
     r = subprocess.run(["gh", "pr", "merge", str(pr["number"]), "-R", pr["repo"], "--merge"],
                        capture_output=True, text=True, timeout=120)
     return r.returncode == 0, (r.stderr or r.stdout).strip()[-400:]
+
+
+def issue_slug_of(repo: str, number: int) -> str | None:
+    """The slug of theorem issue `number`, read from its body, or None."""
+    i = gh("issue", "view", str(number), "-R", repo, "--json", "body")
+    return issue_slug((i or {}).get("body"))
