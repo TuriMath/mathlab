@@ -1,4 +1,3 @@
-import time
 """Rules: GitHub -> tasks on the board. No LLM here.
 
 Every poll reads the open issues and PRs of every repo in the factory org and turns them into tasks:
@@ -24,6 +23,7 @@ Ownership on GitHub (all agents share one GitHub account, so names live in title
 import json
 import re
 import subprocess
+import time
 
 import companylog as log
 from config import AGENTS, BLIND_PAIR, DEFAULT_ATTEMPTS, DISPATCH, FACTORY, ISSUE_KIND, PARKED_LABEL, REVIEW_KIND, STAGES, TASK_KINDS
@@ -55,6 +55,7 @@ def owner_of_issue(issue) -> str | None:
 
 
 THEOREM_TITLE = re.compile(r"\s*theorem\s*:", re.I)
+LEMMA_TITLE = re.compile(r"\s*lemma\b", re.I)
 FORMALIZED = {BLIND_PAIR[0]: "formalized:a", BLIND_PAIR[1]: "formalized:b"}
 
 
@@ -135,6 +136,46 @@ def verify(repo: str, number: int, pr_ref: str) -> bool:
               json_out=False) is not None
 
 
+def issue_slug(body: str | None) -> str | None:
+    """The `**Slug:** Name` of a theorem issue body, or None."""
+    m = re.search(r"\*\*Slug:\*\*\s*`?([A-Za-z0-9_]+)`?", body or "")
+    return m.group(1) if m else None
+
+
+def proof_state_on_main(repo: str, slug: str) -> tuple[bool, str]:
+    """Is a full proof on main of `repo` with a green gate? Needs exactly `Theorems/<slug>/Proof.lean` in main's tree and
+    the newest `gate` run on main's head commit concluded `success`. Returns (ok, why not). GitHub read errors
+    are a failure to check, never a verdict."""
+    head = gh("api", f"repos/{repo}/commits/main", "--jq", ".sha", json_out=False)
+    tree = gh("api", f"repos/{repo}/git/trees/main?recursive=1", "--jq", "[.tree[].path]")
+    runs = gh("run", "list", "-R", repo, "--branch", "main", "--limit", "30",
+              "--json", "headSha,workflowName,conclusion,status,createdAt,databaseId")
+    if not head or tree is None or runs is None:
+        return False, "could not read main from GitHub (check failed, not a verdict)"
+    head = head.strip()
+    path = f"Theorems/{slug}/Proof.lean"
+    if path not in tree:
+        return False, f"main has no {path}"
+    gates = sorted((r for r in runs if r["headSha"] == head and r.get("workflowName") == "gate"),
+                   key=lambda r: r.get("createdAt") or "")
+    if not gates:
+        return False, f"no gate run on main's head {head[:7]}"
+    last = gates[-1]
+    if last.get("status") != "completed" or last.get("conclusion") != "success":
+        return False, f"gate run {last['databaseId']} on {head[:7]} is {last.get('conclusion') or last.get('status')}"
+    return True, f"gate run {last['databaseId']} on main@{head[:7]}"
+
+
+def recheck_verify(repo: str, number: int, slug: str, evidence: str) -> bool:
+    """`verify` for a proof that reached main from a branch the dispatcher could not tie to the issue."""
+    gh("issue", "edit", str(number), "-R", repo, "--add-label", "verified", "--remove-label", "stage:prove",
+       json_out=False)
+    return gh("issue", "close", str(number), "-R", repo, "-c",
+              f"✅ **Verified** (poll-time re-check). Main has `Theorems/{slug}/Proof.lean`, the gate is green "
+              f"({evidence}) and no lemma issue is open: Lean accepts the proof of the locked statement.",
+              json_out=False) is not None
+
+
 def theorem_of_branch(repo_full: str, branch: str) -> int | None:
     """The issue number a prover branch belongs to: `<agent>/<repo>-<n>` in any factory repo (the work repo or a
     per-theorem repo). Whether that issue is a theorem issue is checked by the caller (`is_theorem_issue`)."""
@@ -194,25 +235,32 @@ def ci_state(runs: list[dict] | None) -> str:
 
 # ---------- Snapshot ----------
 def snapshot() -> dict | None:
-    """{"tasks": {key: fields}, "merge": [prs], "sai_review": [prs], "advance": [stage moves]} or None if GitHub
+    """{"tasks": {key: fields}, "merge": [prs], "sai_review": [prs], "advance": [stage moves],
+    "recheck": [stage:prove theorem issues with no open lemma issue]} or None if GitHub
     couldn't be read."""
     repos = gh("repo", "list", ORG, "--no-archived", "--json", "name", "--limit", "100")
     if repos is None:
         return None
-    found, merge, waiting, advance = {}, [], [], []
+    found, merge, waiting, advance, recheck = {}, [], [], [], []
     for repo in repos:
         full = f"{ORG}/{repo['name']}"
         issues = gh("issue", "list", "-R", full, "--state", "open", "--limit", "100",
-                    "--json", "number,title,labels,comments")
+                    "--json", "number,title,labels,comments,body")
         prs = gh("pr", "list", "-R", full, "--state", "open", "--limit", "100", "--json",
                  "number,title,headRefName,headRefOid,labels,mergeable,comments,reviews")
         runs = runs_by_sha(full) if prs else {}
         if issues is None or prs is None or runs is None:
             return None                  # a partial read would close tasks that still exist
+        lemmas_open = any(LEMMA_TITLE.match(i["title"]) for i in issues)
         for i in issues:
             if THEOREM_TITLE.match(i["title"]):
                 ensure_labels(full)
                 theorem_tasks(full, i, found, advance)
+                lb = {x["name"] for x in i.get("labels", [])}
+                if "stage:prove" in lb and not lb & {"verified", PARKED_LABEL} and not lemmas_open:
+                    slug = issue_slug(i.get("body"))
+                    if slug:
+                        recheck.append({"repo": full, "number": i["number"], "title": i["title"], "slug": slug})
                 continue
             owner = owner_of_issue(i)
             if not owner:
@@ -252,7 +300,8 @@ def snapshot() -> dict | None:
             elif "approved" in labels and ci in ("green", "none") and p.get("mergeable") == "MERGEABLE":
                 merge.append({"repo": full, "number": p["number"], "ref": ref, "title": p["title"],
                               "author": author, "branch": p["headRefName"]})
-    return {"tasks": found, "merge": merge, "sai_review": waiting, "advance": advance}
+    return {"tasks": found, "merge": merge, "sai_review": waiting, "advance": advance,
+            "recheck": recheck}
 
 
 # ---------- Board sync ----------

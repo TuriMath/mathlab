@@ -36,6 +36,7 @@ DISPATCH = {
     "enabled": os.environ.get("SHIFT_ENABLED", "1") == "1",   # SHIFT_ENABLED=0 turns the dispatcher off
     "org": FACTORY["org"],
     "poll_seconds": 120,             # how often GitHub is read; any change dispatches at once
+    "recheck_every_polls": 5,         # re-check stage:prove issues whose proof is already on main every N polls
     "tick_seconds": 5 * 60,          # dispatch at least this often even when nothing changed
     "continue_gap_seconds": 5 * 60,  # an issue task that ended DONE continues after this
     "planner_gap_seconds": 60 * 60,  # the planner (Hilbert) runs at most this often
