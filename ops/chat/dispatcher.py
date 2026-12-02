@@ -322,6 +322,19 @@ async def after_merge(pr):
             db.add("work", SYSTEM["id"], f"DONE: ✅ {ref} verified ({pr['ref']})")
 
 
+async def recheck_verified(candidates):
+    """Verify `stage:prove` issues whose proof reached main by a PR `after_merge` could not tie to them (another
+    branch), or whose merge-time verify failed or was skipped. Same path as `after_merge`: comment, label, close."""
+    for c in candidates:
+        ref = f"{c['repo']}#{c['number']}"
+        ok, why = await asyncio.to_thread(tasks.proof_state_on_main, c["repo"])
+        if not ok:
+            continue                     # not ready yet: stay silent, the next re-check looks again
+        if await asyncio.to_thread(tasks.recheck_verify, c["repo"], c["number"], why):
+            log.append("dispatcher", "verify-recheck", f"{ref} verified by re-check: {why}", repo=c["repo"], ref=ref)
+            db.add("work", SYSTEM["id"], f"DONE: ✅ {ref} verified (re-check: {why})")
+
+
 # ---------- Loop ----------
 def paused() -> bool:
     return db.kv_get("shift_paused", "0") == "1"
@@ -335,6 +348,9 @@ async def loop():
         except Exception as e:           # the dispatcher must never die
             print(f"dispatcher poll failed: {e}", flush=True)
         await asyncio.sleep(DISPATCH["poll_seconds"])
+
+
+_polls = 0
 
 
 async def poll():
@@ -355,6 +371,10 @@ async def poll():
         await advance(a)
     for pr in snap["merge"]:
         await merge(pr)
+    global _polls
+    _polls += 1
+    if _polls % DISPATCH.get("recheck_every_polls", 5) == 0:
+        await recheck_verified(snap.get("recheck", []))
     busy = {b for t in log.tasks() if (b := worktrees.branch_of(t))}
     for t in log.tasks(("done",)):
         if t["role"] in ("issue", "pr", "review") and not (t["info"] or {}).get("cleaned"):
