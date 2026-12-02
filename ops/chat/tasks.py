@@ -1,3 +1,4 @@
+import time
 """Rules: GitHub -> tasks on the board. No LLM here.
 
 Every poll reads the open issues and PRs of every repo in the factory org and turns them into tasks:
@@ -108,18 +109,21 @@ def park(repo: str, number: int, reason: str) -> bool:
 
 
 def proof_on_main(repo: str, number: int, pr_ref: str) -> tuple[bool, str]:
-    """May this merged PR verify theorem issue `number`? Not if it is a lemma PR (its body closes another issue)
-    or if main has no `Theorems/<Slug>/Proof.lean` at all (mathlab#6)."""
+    """May this merged PR verify theorem issue `number`? Only if the PR itself added or modified
+    `Theorems/<Slug>/Proof.lean`. Lemma PRs never touch it; the proof PR may also close the last lemma, so closing
+    keywords prove nothing (mathlab#6). GitHub errors are retried, then reported as a failure to check."""
     pr_number = pr_ref.rsplit("#", 1)[-1]
-    pr = gh("pr", "view", pr_number, "-R", repo, "--json", "body,baseRefName") or {}
-    closes = {int(k) for k in re.findall(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)", pr.get("body") or "")}
-    if closes and number not in closes:
-        return False, f"{pr_ref} closes {sorted(closes)}, not #{number}: a lemma PR"
-    base = pr.get("baseRefName") or "main"
-    tree = gh("api", f"repos/{repo}/git/trees/{base}?recursive=1") or {}
-    paths = [t["path"] for t in tree.get("tree", [])]
-    if not any(re.fullmatch(r"Theorems/[^/]+/Proof\.lean", x) for x in paths):
-        return False, f"{base} has no Theorems/<Slug>/Proof.lean"
+    pr = None
+    for attempt in range(3):
+        pr = gh("pr", "view", pr_number, "-R", repo, "--json", "files,baseRefName")
+        if pr is not None:
+            break
+        time.sleep(2 * (attempt + 1))
+    if pr is None:
+        return False, f"could not read {pr_ref} from GitHub (check failed, not a verdict)"
+    files = [f.get("path", "") for f in pr.get("files") or []]
+    if not any(re.fullmatch(r"Theorems/[^/]+/Proof\.lean", x) for x in files):
+        return False, f"{pr_ref} does not touch Theorems/<Slug>/Proof.lean: a lemma or infra PR"
     return True, ""
 
 
