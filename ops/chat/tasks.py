@@ -136,8 +136,14 @@ def verify(repo: str, number: int, pr_ref: str) -> bool:
               json_out=False) is not None
 
 
-def proof_state_on_main(repo: str) -> tuple[bool, str]:
-    """Is a full proof on main of `repo` with a green gate? Needs `Theorems/<Slug>/Proof.lean` in main's tree and
+def issue_slug(body: str | None) -> str | None:
+    """The `**Slug:** Name` of a theorem issue body, or None."""
+    m = re.search(r"\*\*Slug:\*\*\s*`?([A-Za-z0-9_]+)`?", body or "")
+    return m.group(1) if m else None
+
+
+def proof_state_on_main(repo: str, slug: str) -> tuple[bool, str]:
+    """Is a full proof on main of `repo` with a green gate? Needs exactly `Theorems/<slug>/Proof.lean` in main's tree and
     the newest `gate` run on main's head commit concluded `success`. Returns (ok, why not). GitHub read errors
     are a failure to check, never a verdict."""
     head = gh("api", f"repos/{repo}/commits/main", "--jq", ".sha", json_out=False)
@@ -147,8 +153,9 @@ def proof_state_on_main(repo: str) -> tuple[bool, str]:
     if not head or tree is None or runs is None:
         return False, "could not read main from GitHub (check failed, not a verdict)"
     head = head.strip()
-    if not any(re.fullmatch(r"Theorems/[^/]+/Proof\.lean", p) for p in tree):
-        return False, "main has no Theorems/<Slug>/Proof.lean"
+    path = f"Theorems/{slug}/Proof.lean"
+    if path not in tree:
+        return False, f"main has no {path}"
     gates = sorted((r for r in runs if r["headSha"] == head and r.get("workflowName") == "gate"),
                    key=lambda r: r.get("createdAt") or "")
     if not gates:
@@ -159,12 +166,12 @@ def proof_state_on_main(repo: str) -> tuple[bool, str]:
     return True, f"gate run {last['databaseId']} on main@{head[:7]}"
 
 
-def recheck_verify(repo: str, number: int, evidence: str) -> bool:
+def recheck_verify(repo: str, number: int, slug: str, evidence: str) -> bool:
     """`verify` for a proof that reached main from a branch the dispatcher could not tie to the issue."""
     gh("issue", "edit", str(number), "-R", repo, "--add-label", "verified", "--remove-label", "stage:prove",
        json_out=False)
     return gh("issue", "close", str(number), "-R", repo, "-c",
-              f"✅ **Verified** (poll-time re-check). Main has `Theorems/<Slug>/Proof.lean`, the gate is green "
+              f"✅ **Verified** (poll-time re-check). Main has `Theorems/{slug}/Proof.lean`, the gate is green "
               f"({evidence}) and no lemma issue is open: Lean accepts the proof of the locked statement.",
               json_out=False) is not None
 
@@ -238,7 +245,7 @@ def snapshot() -> dict | None:
     for repo in repos:
         full = f"{ORG}/{repo['name']}"
         issues = gh("issue", "list", "-R", full, "--state", "open", "--limit", "100",
-                    "--json", "number,title,labels,comments")
+                    "--json", "number,title,labels,comments,body")
         prs = gh("pr", "list", "-R", full, "--state", "open", "--limit", "100", "--json",
                  "number,title,headRefName,headRefOid,labels,mergeable,comments,reviews")
         runs = runs_by_sha(full) if prs else {}
@@ -251,7 +258,9 @@ def snapshot() -> dict | None:
                 theorem_tasks(full, i, found, advance)
                 lb = {x["name"] for x in i.get("labels", [])}
                 if "stage:prove" in lb and not lb & {"verified", PARKED_LABEL} and not lemmas_open:
-                    recheck.append({"repo": full, "number": i["number"], "title": i["title"]})
+                    slug = issue_slug(i.get("body"))
+                    if slug:
+                        recheck.append({"repo": full, "number": i["number"], "title": i["title"], "slug": slug})
                 continue
             owner = owner_of_issue(i)
             if not owner:

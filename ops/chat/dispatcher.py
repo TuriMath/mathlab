@@ -327,10 +327,10 @@ async def recheck_verified(candidates):
     branch), or whose merge-time verify failed or was skipped. Same path as `after_merge`: comment, label, close."""
     for c in candidates:
         ref = f"{c['repo']}#{c['number']}"
-        ok, why = await asyncio.to_thread(tasks.proof_state_on_main, c["repo"])
+        ok, why = await asyncio.to_thread(tasks.proof_state_on_main, c["repo"], c["slug"])
         if not ok:
             continue                     # not ready yet: stay silent, the next re-check looks again
-        if await asyncio.to_thread(tasks.recheck_verify, c["repo"], c["number"], why):
+        if await asyncio.to_thread(tasks.recheck_verify, c["repo"], c["number"], c["slug"], why):
             log.append("dispatcher", "verify-recheck", f"{ref} verified by re-check: {why}", repo=c["repo"], ref=ref)
             db.add("work", SYSTEM["id"], f"DONE: ✅ {ref} verified (re-check: {why})")
 
