@@ -312,10 +312,14 @@ async def after_merge(pr):
                        ref=ref)
             db.add("work", SYSTEM["id"], f"DONE: {ref} statement locked ({pr['ref']}), moved to prove")
     elif "stage:prove" in labels:
-        ok, why = await asyncio.to_thread(tasks.proof_on_main, pr["repo"], n, pr["ref"])
+        slug = await asyncio.to_thread(tasks.issue_slug_of, pr["repo"], n)
+        if slug:
+            ok, why = await asyncio.to_thread(tasks.proof_state_on_main, pr["repo"], slug)
+        else:
+            ok, why = False, "issue has no **Slug:** line (check failed, not a verdict)"
         if not ok:
-            log.append("dispatcher", "verify-skipped", f"{ref} not verified by {pr['ref']}: {why}", repo=pr["repo"],
-                       ref=ref)
+            log.append("dispatcher", "partial proof merged", f"{ref} not verified by {pr['ref']}: {why}",
+                       repo=pr["repo"], ref=ref)
             return
         if await asyncio.to_thread(tasks.verify, pr["repo"], n, pr["ref"]):
             log.append("dispatcher", "verified", f"{ref} verified by {pr['ref']}", repo=pr["repo"], ref=ref)
