@@ -107,6 +107,22 @@ def park(repo: str, number: int, reason: str) -> bool:
     return gh("issue", "edit", str(number), "-R", repo, "--add-label", PARKED_LABEL, json_out=False) is not None
 
 
+def proof_on_main(repo: str, number: int, pr_ref: str) -> tuple[bool, str]:
+    """May this merged PR verify theorem issue `number`? Not if it is a lemma PR (its body closes another issue)
+    or if main has no `Theorems/<Slug>/Proof.lean` at all (mathlab#6)."""
+    pr_number = pr_ref.rsplit("#", 1)[-1]
+    pr = gh("pr", "view", pr_number, "-R", repo, "--json", "body,baseRefName") or {}
+    closes = {int(k) for k in re.findall(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)", pr.get("body") or "")}
+    if closes and number not in closes:
+        return False, f"{pr_ref} closes {sorted(closes)}, not #{number}: a lemma PR"
+    base = pr.get("baseRefName") or "main"
+    tree = gh("api", f"repos/{repo}/git/trees/{base}?recursive=1") or {}
+    paths = [t["path"] for t in tree.get("tree", [])]
+    if not any(re.fullmatch(r"Theorems/[^/]+/Proof\.lean", x) for x in paths):
+        return False, f"{base} has no Theorems/<Slug>/Proof.lean"
+    return True, ""
+
+
 def verify(repo: str, number: int, pr_ref: str) -> bool:
     gh("issue", "edit", str(number), "-R", repo, "--add-label", "verified", "--remove-label", "stage:prove",
        json_out=False)
