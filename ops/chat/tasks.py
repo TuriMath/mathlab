@@ -1,3 +1,4 @@
+import time
 """Rules: GitHub -> tasks on the board. No LLM here.
 
 Every poll reads the open issues and PRs of every repo in the factory org and turns them into tasks:
@@ -105,6 +106,25 @@ def issue_labels(repo: str, number: int) -> list[str]:
 def park(repo: str, number: int, reason: str) -> bool:
     gh("issue", "comment", str(number), "-R", repo, "-b", f"⏸ **Parked by the dispatcher.** {reason}", json_out=False)
     return gh("issue", "edit", str(number), "-R", repo, "--add-label", PARKED_LABEL, json_out=False) is not None
+
+
+def proof_on_main(repo: str, number: int, pr_ref: str) -> tuple[bool, str]:
+    """May this merged PR verify theorem issue `number`? Only if the PR itself added or modified
+    `Theorems/<Slug>/Proof.lean`. Lemma PRs never touch it; the proof PR may also close the last lemma, so closing
+    keywords prove nothing (mathlab#6). GitHub errors are retried, then reported as a failure to check."""
+    pr_number = pr_ref.rsplit("#", 1)[-1]
+    pr = None
+    for attempt in range(3):
+        pr = gh("pr", "view", pr_number, "-R", repo, "--json", "files,baseRefName")
+        if pr is not None:
+            break
+        time.sleep(2 * (attempt + 1))
+    if pr is None:
+        return False, f"could not read {pr_ref} from GitHub (check failed, not a verdict)"
+    files = [f.get("path", "") for f in pr.get("files") or []]
+    if not any(re.fullmatch(r"Theorems/[^/]+/Proof\.lean", x) for x in files):
+        return False, f"{pr_ref} does not touch Theorems/<Slug>/Proof.lean: a lemma or infra PR"
+    return True, ""
 
 
 def verify(repo: str, number: int, pr_ref: str) -> bool:

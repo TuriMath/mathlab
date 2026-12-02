@@ -312,6 +312,11 @@ async def after_merge(pr):
                        ref=ref)
             db.add("work", SYSTEM["id"], f"DONE: {ref} statement locked ({pr['ref']}), moved to prove")
     elif "stage:prove" in labels:
+        ok, why = await asyncio.to_thread(tasks.proof_on_main, pr["repo"], n, pr["ref"])
+        if not ok:
+            log.append("dispatcher", "verify-skipped", f"{ref} not verified by {pr['ref']}: {why}", repo=pr["repo"],
+                       ref=ref)
+            return
         if await asyncio.to_thread(tasks.verify, pr["repo"], n, pr["ref"]):
             log.append("dispatcher", "verified", f"{ref} verified by {pr['ref']}", repo=pr["repo"], ref=ref)
             db.add("work", SYSTEM["id"], f"DONE: ✅ {ref} verified ({pr['ref']})")
