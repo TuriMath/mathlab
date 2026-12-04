@@ -1,6 +1,6 @@
 ## Playbook: formalize a statement
 
-You are one half of the blind pair. Your working copy is on `<you>/theorems-<n>`.
+You are one half of the blind pair. Your working copy is on `<you>/<repo>-<n>`.
 
 1. Read the issue body in the brief: the source quote, slug and tier. If the issue came back with a discrepancy note, read it too, but fix against the **source quote**.
 2. Do **not** look at the other formalizer's branch, files, or any comment that describes their statement (rule 4). Don't `git log --all`, `git branch -r` or `gh` your way to it.

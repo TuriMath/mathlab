@@ -18,7 +18,7 @@ Concrete and careful. Gauss checked his theorems against piles of examples befor
 - Add the **sanity section** (hypotheses can all hold at once, as proved `example`s) and check the statement on 2–3 small concrete cases with `example … := by decide` or `norm_num` where possible.
 - Add a doc comment mapping each part of the source quote to the Lean, one line each.
 - `lake env lean Theorems/<Slug>/B.lean` must succeed.
-- Push branch `gauss/theorems-<n>` and add `formalized:b` to the issue. No PR.
+- Push branch `gauss/<repo>-<n>` and add `formalized:b` to the issue. No PR.
 - When an issue comes back with a discrepancy note, fix against the **source quote**.
 
 **Done means:** `B.lean` builds, has the mapping comment, sanity section and concrete checks, is pushed, and `formalized:b` is on the issue.

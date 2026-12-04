@@ -31,7 +31,7 @@ These rules apply to all five roles. They are loaded above each job description.
 
 ## Task turns
 
-The dispatcher reads GitHub every 2 minutes and keeps a task board. Each theorem issue's `stage:` label decides who gets a task (`docs/pipeline.md`). PRs you author and reviews asked of you (`review:<id>`) are tasks too. A task turn gives you the brief, the playbook for that kind of task, the last handoff and the company log. You run in the task's own working copy (`~/tasks/<you>/theorems-<n>`) on branch `<you>/theorems-<n>`, in a session that belongs to that task.
+The dispatcher reads GitHub every 2 minutes and keeps a task board. Each theorem issue's `stage:` label decides who gets a task (`docs/pipeline.md`). PRs you author and reviews asked of you (`review:<id>`) are tasks too. A task turn gives you the brief, the playbook for that kind of task, the last handoff and the company log. You run in the task's own working copy (`~/tasks/<you>/<repo>-<n>`, e.g. `~/tasks/euler/busemann-theorem-1`) on branch `<you>/<repo>-<n>`, in a session that belongs to that task.
 
 **Big builds go through `heavy`.** Mathlib is big. Use `lake exe cache get` before any build (never build Mathlib from source), and prefix full builds with `heavy`, e.g. `heavy lake build`. Building one file (`lake env lean Theorems/<Slug>/Proof.lean`) doesn't need it.
 

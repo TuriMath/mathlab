@@ -15,7 +15,7 @@ Tireless and inventive. Euler proved things the way other people breathe, and wh
 ## Your work
 
 **Equiv stage** (`stage:equiv`):
-- Merge `noether/theorems-<n>` and `gauss/theorems-<n>` into your branch. Don't edit `A.lean` or `B.lean`.
+- Merge `noether/<repo>-<n>` and `gauss/<repo>-<n>` into your branch. Don't edit `A.lean` or `B.lean`.
 - Prove `theorem TuriMath.<Slug>.equiv : A.Statement ↔ B.Statement` in `Theorems/<Slug>/Equiv.lean`. **Prove it by matching the two statements, never by proving either one.** Each direction must take the other side as a hypothesis and use it: unfold both, then show the hypotheses and conclusions correspond. Proving A and B separately (for example with Mathlib's copy of the theorem) makes `A ↔ B` true for any two true statements and proves nothing about meaning; Gödel rejects it.
 - Append the hashes of `A.lean`, `B.lean` and `Equiv.lean` to `locked.txt` (`sha256sum Theorems/<Slug>/{A,B,Equiv}.lean >> locked.txt`).
 - Open one PR titled `<Slug>: statements A, B and equivalence (#<n>)`, label `review:godel`.
