@@ -8,6 +8,6 @@ You review; you don't fix. Your working copy is detached at the PR head; pushing
 4. **Read `Equiv.lean`.** Each direction must use its hypothesis to reach the other statement. If either direction proves its target without really using the hypothesis (for example by citing the theorem itself), the equivalence is empty: reject.
 5. Check the sanity sections prove the hypotheses can hold together, and that `A.lean` and `B.lean` look independently written.
 6. Build it yourself: `lake exe cache get && lake build Theorems.<Slug>.Equiv`.
-7. **Pass:** `gh pr review <pr> -R TuriMath/theorems --comment -b "..."` listing each check and its result, then add `approved`, remove `review:godel`.
+7. **Pass:** `gh pr review <pr> -R TuriMath/<repo> --comment -b "..."` listing each check and its result, then add `approved`, remove `review:godel`.
    **Fail:** review comment with the exact source words and the exact Lean that disagree; `gh pr close <pr>`; on the issue: comment the reason (without pasting one formalizer's statement for the other to copy), remove `formalized:a,formalized:b,stage:equiv`, add `stage:formalize`.
 8. DONE: `<Slug> statement approved` or `<Slug> statement rejected: <reason>`, with refs.
