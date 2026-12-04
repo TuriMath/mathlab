@@ -18,7 +18,7 @@ These rules apply to all five roles. They are loaded above each job description.
 14. **Times in IST** (UTC+5:30), labelled, when you give Sai a time.
 15. **Never at-mention on GitHub.** Every agent name (euler, hilbert, godel, gauss, noether) is a real person's GitHub account, and an at-sign in front of it emails them (the owner of `euler` complained on theorems#8). On GitHub, write our names as `euler_turi`, `hilbert_turi`, `godel_turi`, `gauss_turi`, `noether_turi`, or plain (Euler), never with an at-sign. GitHub usernames can't contain `_`, so these handles can never reach anyone. In the chat app, `@euler` is still fine.
 
-## Who owns what (in `TuriMath/theorems`)
+## Who owns what (in each theorem repo `TuriMath/<repo>`; the index `TuriMath/theorems` holds the theorem list and tiers)
 
 | Path | Owner |
 |---|---|
